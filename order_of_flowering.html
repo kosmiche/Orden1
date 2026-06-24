@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ОРДЕН ЦВЕТЕНИЯ // ЗАЩИЩЁННАЯ СЕТЬ</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --green: #00ff00;
+    --green-dim: #00cc00;
+    --green-mid: #009900;
+    --green-dark: #003300;
+    --green-faint: #001a00;
+    --amber: #ffaa00;
+    --red: #ff2222;
+    --black: #000000;
+    --panel: #020f02;
+    --border: #003300;
+    --glow: 0 0 8px #00ff00, 0 0 16px #00cc0055;
+    --glow-sm: 0 0 4px #00ff00, 0 0 8px #00cc0044;
+    --font: 'Share Tech Mono', 'Courier New', Courier, monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: #000;
+    color: var(--green);
+    font-family: var(--font);
+    overflow-x: hidden;
+  }
+
+  /* ─── CANVAS RAIN ─── */
+  #matrixCanvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    opacity: 0.18;
+    pointer-events: none;
+  }
+
+  /* ─── SCANLINES ─── */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 3px,
+      rgba(0,0,0,0.18) 3px,
+      rgba(0,0,0,0.18) 4px
+    );
+  }
+
+  /* ─── CRT VIGNETTE ─── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.72) 100%);
+  }
+
+  /* ─── LAYOUT WRAPPER ─── */
+  #app {
+    position: relative;
+    z-index: 2;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    border-bottom: 1px solid var(--green-mid);
+    background: rgba(0,8,0,0.92);
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .header-emblem {
+    font-size: 9px;
+    color: var(--green-mid);
+    line-height: 1.4;
+    letter-spacing: 2px;
+    text-align: center;
+    min-width: 60px;
+  }
+
+  .header-title {
+    text-align: center;
+    flex: 1;
+  }
+
+  .header-title h1 {
+    font-size: clamp(13px, 2.2vw, 20px);
+    letter-spacing: clamp(2px, 1vw, 6px);
+    text-shadow: var(--glow);
+    text-transform: uppercase;
+    line-height: 1.3;
+  }
+
+  .header-title .sub {
+    font-size: 10px;
+    color: var(--green-mid);
+    letter-spacing: 4px;
+    margin-top: 3px;
+  }
+
+  .header-clock {
+    font-size: 11px;
+    color: var(--green-dim);
+    text-align: right;
+    min-width: 140px;
+    text-shadow: var(--glow-sm);
+    line-height: 1.9;
+  }
+
+  /* ─── NAV TABS ─── */
+  nav {
+    display: flex;
+    border-bottom: 1px solid var(--green-dark);
+    background: rgba(0,5,0,0.9);
+    overflow-x: auto;
+  }
+
+  .tab-btn {
+    background: none;
+    border: none;
+    border-right: 1px solid var(--green-dark);
+    color: var(--green-mid);
+    font-family: var(--font);
+    font-size: 11px;
+    letter-spacing: 3px;
+    padding: 10px 22px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: background 0.15s, color 0.15s, text-shadow 0.15s;
+    white-space: nowrap;
+    position: relative;
+  }
+
+  .tab-btn::before {
+    content: '▶ ';
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .tab-btn:hover { color: var(--green); background: rgba(0,30,0,0.5); }
+  .tab-btn:hover::before { opacity: 1; }
+
+  .tab-btn.active {
+    color: var(--green);
+    background: rgba(0,40,0,0.7);
+    text-shadow: var(--glow);
+    border-bottom: 2px solid var(--green);
+  }
+
+  .tab-btn.active::before { opacity: 1; }
+
+  /* ─── MAIN CONTENT ─── */
+  main {
+    flex: 1;
+    padding: 28px 20px;
+    max-width: 1100px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .tab-panel { display: none; animation: fadeIn 0.4s ease; }
+  .tab-panel.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ─── SECTION HEADER ─── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 28px;
+    border-bottom: 1px solid var(--green-dark);
+    padding-bottom: 10px;
+  }
+
+  .section-header h2 {
+    font-size: clamp(16px, 3vw, 26px);
+    letter-spacing: 5px;
+    text-shadow: var(--glow);
+  }
+
+  .section-header .tag {
+    font-size: 9px;
+    color: var(--green-dark);
+    background: var(--green-faint);
+    border: 1px solid var(--green-dark);
+    padding: 2px 8px;
+    letter-spacing: 2px;
+  }
+
+  /* ─── TAB 1: STATUS ─── */
+  .status-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 48px 16px;
+    gap: 40px;
+  }
+
+  .pulse-text {
+    font-size: clamp(26px, 6vw, 56px);
+    letter-spacing: 6px;
+    text-shadow: 0 0 12px #00ff00, 0 0 30px #00cc00, 0 0 50px #009900;
+    animation: pulse 2.8s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; text-shadow: 0 0 12px #00ff00, 0 0 30px #00cc00, 0 0 50px #009900; }
+    50%       { opacity: 0.65; text-shadow: 0 0 6px #00cc00, 0 0 14px #009900; }
+  }
+
+  .decrypt-block {
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .decrypt-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--green-mid);
+    margin-bottom: 8px;
+  }
+
+  .bar-outer {
+    width: 100%;
+    height: 18px;
+    border: 1px solid var(--green-mid);
+    background: var(--green-faint);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .bar-inner {
+    height: 100%;
+    background: linear-gradient(90deg, var(--green-dark), var(--green-mid), var(--green));
+    width: 0%;
+    transition: width 0.06s linear;
+    box-shadow: 0 0 10px var(--green);
+    position: relative;
+  }
+
+  .bar-inner::after {
+    content: '';
+    position: absolute;
+    right: 0; top: 0; bottom: 0;
+    width: 4px;
+    background: #fff;
+    opacity: 0.6;
+    filter: blur(1px);
+  }
+
+  .bar-outer .bar-scan {
+    position: absolute;
+    top: 0; left: -30%;
+    width: 30%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(0,255,0,0.15), transparent);
+    animation: scan 1.8s linear infinite;
+  }
+
+  @keyframes scan {
+    0%   { left: -30%; }
+    100% { left: 110%; }
+  }
+
+  .decrypt-pct {
+    font-size: clamp(36px, 8vw, 72px);
+    color: var(--green);
+    text-shadow: var(--glow);
+    letter-spacing: 4px;
+    margin-top: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .decrypt-status {
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--green-mid);
+    margin-top: 10px;
+    animation: blink 1.1s step-end infinite;
+  }
+
+  @keyframes blink {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0; }
+  }
+
+  .status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    width: 100%;
+    max-width: 780px;
+  }
+
+  .stat-tile {
+    border: 1px solid var(--green-dark);
+    background: rgba(0,12,0,0.7);
+    padding: 14px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-tile::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+  }
+
+  .stat-tile .lbl { font-size: 8px; letter-spacing: 3px; color: var(--green-mid); margin-bottom: 5px; }
+  .stat-tile .val { font-size: 13px; letter-spacing: 2px; text-shadow: var(--glow-sm); }
+  .stat-tile .val.red { color: var(--red); text-shadow: 0 0 6px #ff222288; }
+  .stat-tile .val.amber { color: var(--amber); text-shadow: 0 0 6px #ffaa0066; }
+
+  /* ─── TAB 2: PERSONNEL ─── */
+  .personnel-card {
+    border: 1px solid var(--green-mid);
+    background: rgba(0,10,0,0.88);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .personnel-card::before {
+    content: 'CLASSIFIED';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-28deg);
+    font-size: clamp(50px, 10vw, 100px);
+    color: rgba(255,30,30,0.04);
+    letter-spacing: 8px;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 0;
+  }
+
+  .card-header {
+    border-bottom: 1px solid var(--green-dark);
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(0,20,0,0.7);
+  }
+
+  .card-header .doc-num {
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--green-mid);
+  }
+
+  .card-header .revoked {
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--red);
+    text-shadow: 0 0 8px #ff2222aa;
+    border: 1px solid var(--red);
+    padding: 2px 10px;
+    animation: pulse-red 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-red {
+    0%,100% { box-shadow: 0 0 4px #ff2222; }
+    50%      { box-shadow: 0 0 16px #ff2222; }
+  }
+
+  .card-body {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    position: relative;
+    z-index: 1;
+  }
+
+  @media (max-width: 700px) {
+    .card-body { grid-template-columns: 1fr; }
+  }
+
+  /* ID PHOTO SIDE */
+  .photo-col {
+    border-right: 1px solid var(--green-dark);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    background: rgba(0,6,0,0.6);
+  }
+
+  .photo-label {
+    font-size: 9px;
+    letter-spacing: 4px;
+    color: var(--green-mid);
+    text-align: center;
+  }
+
+  .photo-frame {
+    position: relative;
+    width: 180px;
+    height: 220px;
+    border: 1px solid var(--green-mid);
+    background: #000;
+    overflow: hidden;
+  }
+
+  .photo-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+    filter: sepia(0.2) saturate(0.6) brightness(0.9);
+    opacity: 0.9;
+  }
+
+  /* Corner reticle brackets */
+  .photo-frame::before,
+  .photo-frame::after {
+    content: '';
+    position: absolute;
+    width: 20px; height: 20px;
+    border-color: var(--green);
+    border-style: solid;
+    box-shadow: 0 0 6px var(--green);
+    z-index: 3;
+  }
+  .photo-frame::before {
+    top: 6px; left: 6px;
+    border-width: 2px 0 0 2px;
+  }
+  .photo-frame::after {
+    bottom: 6px; right: 6px;
+    border-width: 0 2px 2px 0;
+  }
+
+  .photo-inner-frame {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .photo-inner-frame::before {
+    content: '';
+    position: absolute;
+    top: 6px; right: 6px;
+    width: 20px; height: 20px;
+    border: 2px solid var(--green);
+    border-width: 2px 2px 0 0;
+    box-shadow: 0 0 6px var(--green);
+  }
+
+  .photo-inner-frame::after {
+    content: '';
+    position: absolute;
+    bottom: 6px; left: 6px;
+    width: 20px; height: 20px;
+    border: 2px solid var(--green);
+    border-width: 0 0 2px 2px;
+    box-shadow: 0 0 6px var(--green);
+  }
+
+  /* Scanning line */
+  .scan-line {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--green), transparent);
+    opacity: 0.7;
+    z-index: 4;
+    animation: scanDown 3s linear infinite;
+  }
+
+  @keyframes scanDown {
+    0%   { top: -4px; opacity: 0; }
+    5%   { opacity: 0.7; }
+    95%  { opacity: 0.7; }
+    100% { top: 100%; opacity: 0; }
+  }
+
+  .photo-id-label {
+    width: 180px;
+    background: var(--green-faint);
+    border: 1px solid var(--green-dark);
+    font-size: 8px;
+    letter-spacing: 3px;
+    color: var(--green-mid);
+    text-align: center;
+    padding: 4px;
+  }
+
+  .clearance-badge {
+    border: 1px solid var(--red);
+    color: var(--red);
+    font-size: 9px;
+    letter-spacing: 3px;
+    padding: 4px 12px;
+    text-shadow: 0 0 6px #ff222266;
+    margin-top: 6px;
+    animation: pulse-red 2.5s ease-in-out infinite;
+  }
+
+  .stamp-top-secret {
+    font-size: 18px;
+    letter-spacing: 4px;
+    color: var(--red);
+    border: 2px solid var(--red);
+    padding: 4px 14px;
+    transform: rotate(-8deg);
+    text-shadow: 0 0 10px #ff222299;
+    box-shadow: 0 0 8px #ff222244;
+    margin-top: 8px;
+    opacity: 0.85;
+  }
+
+  /* INFO SIDE */
+  .info-col {
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    position: relative;
+  }
+
+  .info-col .watermark {
+    position: absolute;
+    top: 50%;
+    right: 20px;
+    transform: translateY(-50%) rotate(90deg);
+    font-size: 9px;
+    letter-spacing: 6px;
+    color: rgba(0,255,0,0.04);
+    white-space: nowrap;
+    pointer-events: none;
+    font-size: 48px;
+  }
+
+  .field-row {
+    border-bottom: 1px solid var(--green-faint);
+    padding: 11px 0;
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    gap: 8px;
+    align-items: start;
+  }
+
+  @media (max-width: 500px) {
+    .field-row { grid-template-columns: 1fr; gap: 2px; }
+  }
+
+  .field-key {
+    font-size: 8px;
+    letter-spacing: 3px;
+    color: var(--green-mid);
+    padding-top: 2px;
+    white-space: nowrap;
+  }
+
+  .field-val {
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    line-height: 1.6;
+    text-shadow: var(--glow-sm);
+  }
+
+  .field-val.danger { color: var(--red); text-shadow: 0 0 6px #ff222299; }
+  .field-val.amber  { color: var(--amber); text-shadow: 0 0 6px #ffaa0066; }
+
+  .status-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--red);
+    box-shadow: 0 0 8px var(--red);
+    animation: blink 1s step-end infinite;
+  }
+
+  .note-block {
+    border: 1px solid var(--green-dark);
+    background: rgba(0,15,0,0.6);
+    margin-top: 16px;
+    padding: 14px 16px;
+  }
+
+  .note-block .note-title {
+    font-size: 9px;
+    letter-spacing: 4px;
+    color: var(--amber);
+    margin-bottom: 8px;
+    text-shadow: 0 0 6px #ffaa0066;
+  }
+
+  .note-block .note-body {
+    font-size: 11px;
+    letter-spacing: 1px;
+    line-height: 1.75;
+    color: var(--green-dim);
+  }
+
+  .note-block.alert {
+    border-color: #ff220033;
+  }
+
+  .note-block.alert .note-title {
+    color: var(--red);
+    text-shadow: 0 0 6px #ff222266;
+  }
+
+  .note-block.alert .note-body {
+    color: #ee8888;
+  }
+
+  .card-footer {
+    border-top: 1px solid var(--green-dark);
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(0,8,0,0.7);
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .card-footer .f-item {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--green-mid);
+  }
+
+  .card-footer .f-item span {
+    color: var(--green);
+  }
+
+  .op-code {
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--amber);
+    border: 1px solid #ffaa0044;
+    padding: 3px 10px;
+  }
+
+  /* ─── TERMINAL FOOTER ─── */
+  footer {
+    border-top: 1px solid var(--green-dark);
+    background: rgba(0,5,0,0.95);
+    padding: 7px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  footer .f-left { font-size: 9px; letter-spacing: 2px; color: var(--green-dark); }
+  footer .f-right {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--green-dark);
+    animation: blink 3s step-end infinite;
+  }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #000; }
+  ::-webkit-scrollbar-thumb { background: var(--green-dark); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--green-mid); }
+</style>
+</head>
+<body>
+
+<canvas id="matrixCanvas"></canvas>
+
+<div id="app">
+
+  <!-- ─── HEADER ─── -->
+  <header>
+    <div class="header-emblem">
+      ✦ О.Ц. ✦<br>SEC/TS
+    </div>
+    <div class="header-title">
+      <h1>ОРДЕН ЦВЕТЕНИЯ // ЗАЩИЩЁННАЯ СЕТЬ</h1>
+      <div class="sub">ORDER OF FLOWERING // SECURE NETWORK — TERMINAL v4.1.2-Ω</div>
+    </div>
+    <div class="header-clock" id="clock">
+      &nbsp;<br>
+      CONN: ENCRYPTED<br>
+      <span id="clockTime">--:--:--</span>
+    </div>
+  </header>
+
+  <!-- ─── NAV ─── -->
+  <nav>
+    <button class="tab-btn active" data-tab="status">01 // STATUS</button>
+    <button class="tab-btn" data-tab="personnel">02 // PERSONNEL</button>
+  </nav>
+
+  <!-- ─── MAIN ─── -->
+  <main>
+
+    <!-- TAB 1: STATUS -->
+    <div id="tab-status" class="tab-panel active">
+
+      <div class="section-header">
+        <h2>СТАТУС СИСТЕМЫ</h2>
+        <span class="tag">RESTRICTED</span>
+      </div>
+
+      <!-- Status grid -->
+      <div class="status-grid" style="margin-bottom:40px;">
+        <div class="stat-tile">
+          <div class="lbl">СТАТУС СЕТИ</div>
+          <div class="val">АКТИВНА</div>
+        </div>
+        <div class="stat-tile">
+          <div class="lbl">ШИФРОВАНИЕ</div>
+          <div class="val">AES-Ω / АКТИВНО</div>
+        </div>
+        <div class="stat-tile">
+          <div class="lbl">ОПЕРАЦИЯ</div>
+          <div class="val amber">ПЕРЕХОД_СИЗОН_4</div>
+        </div>
+        <div class="stat-tile">
+          <div class="lbl">СУБЪЕКТ А-0883</div>
+          <div class="val red">⬤ В БЕГАХ</div>
+        </div>
+        <div class="stat-tile">
+          <div class="lbl">УГРОЗА УТЕЧКИ</div>
+          <div class="val red">КРИТИЧЕСКАЯ</div>
+        </div>
+        <div class="stat-tile">
+          <div class="lbl">ФРАКЦИЯ</div>
+          <div class="val">СИНДИКАТ / НЕТ</div>
+        </div>
+      </div>
+
+      <!-- Central pulsating content -->
+      <div class="status-center">
+        <div class="pulse-text">Уже совсем скоро...</div>
+
+        <div class="decrypt-block">
+          <div class="decrypt-label">
+            <span>РАСШИФРОВКА ПАКЕТА</span>
+            <span id="pctLabel">0%</span>
+          </div>
+          <div class="bar-outer">
+            <div class="bar-inner" id="barInner"></div>
+            <div class="bar-scan"></div>
+          </div>
+          <div class="decrypt-pct" id="pctDisplay">0%</div>
+          <div class="decrypt-status">▌ ОЖИДАНИЕ ДАННЫХ... ▐</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- TAB 2: PERSONNEL -->
+    <div id="tab-personnel" class="tab-panel">
+
+      <div class="section-header">
+        <h2>ЛИЧНОЕ ДЕЛО</h2>
+        <span class="tag">УРОВЕНЬ Ω</span>
+      </div>
+
+      <div class="personnel-card">
+
+        <!-- Card header -->
+        <div class="card-header">
+          <span class="doc-num">УДОСТОВЕРЕНИЕ № 0883-AL-2026 // СБ ОРДЕНА ЦВЕТЕНИЯ</span>
+          <span class="revoked">⬤ АННУЛИРОВАНО</span>
+        </div>
+
+        <!-- Card body -->
+        <div class="card-body">
+
+          <!-- Photo column -->
+          <div class="photo-col">
+            <div class="photo-label">СУБЪЕКТ / ID-ФОТО</div>
+            <div class="photo-frame">
+              <img src="alan_passport.png" alt="ALAN ID">
+              <div class="photo-inner-frame"></div>
+              <div class="scan-line"></div>
+            </div>
+            <div class="photo-id-label">АЛАН // A-0883</div>
+            <div class="clearance-badge">ДОСТУП: ОТОЗВАН</div>
+            <div class="stamp-top-secret">TOP SECRET</div>
+          </div>
+
+          <!-- Info column -->
+          <div class="info-col">
+            <div class="watermark">◈</div>
+
+            <div class="field-row">
+              <div class="field-key">ФАМИЛИЯ / SURNAME</div>
+              <div class="field-val" style="color:var(--green-dark);letter-spacing:3px;">[ ДАННЫЕ ИЗЪЯТЫ ]</div>
+            </div>
+            <div class="field-row">
+              <div class="field-key">ИМЯ / GIVEN NAME</div>
+              <div class="field-val">АЛАН / ALAN</div>
+            </div>
+            <div class="field-row">
+              <div class="field-key">СТАТУС / STATUS</div>
+              <div class="field-val danger">
+                <span class="status-indicator"><span class="dot"></span>В БЕГАХ // СЕКРЕТНО</span>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field-key">ГРАЖДАНСТВО</div>
+              <div class="field-val">СЕКТОР «ГЛИЦИНИЯ» / WISTERIA CORE</div>
+            </div>
+            <div class="field-row">
+              <div class="field-key">МЕСТО РОЖДЕНИЯ</div>
+              <div class="field-val">ЦЕНТРАЛЬНЫЙ ХАБ / CENTRAL HUB</div>
+            </div>
+            <div class="field-row">
+              <div class="field-key">ДАТА РОЖДЕНИЯ</div>
+              <div class="field-val">24.10.2002</div>
+            </div>
+            <div class="field-row">
+              <div class="field-key">ДОЛЖНОСТЬ</div>
+              <div class="field-val">Специалист по связи / Хранитель архива</div>
+            </div>
+            <div class="field-row">
+              <div class="field-key">КВАЛИФИКАЦИЯ</div>
+              <div class="field-val amber">Шифрование данных, перехват сигналов</div>
+            </div>
+
+            <div class="note-block" style="margin-top:18px;">
+              <div class="note-title">▸ ПРИМЕЧАНИЕ // NOTE</div>
+              <div class="note-body">
+                Перехватил зашифрованный пакет данных. Обладает критически важной информацией о Переходе. Находится под наблюдением обеих фракций.
+              </div>
+            </div>
+
+            <div class="note-block alert">
+              <div class="note-title">⚠ ВНИМАНИЕ // WARNING</div>
+              <div class="note-body">
+                Обвиняется в несанкционированном копировании логов связи тактического уровня и краже терминала связи. При обнаружении на сервере — немедленно изолировать. На контакт не вступать, данные изъять любой ценой. Силам Синдиката не выдавать.
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Card footer -->
+        <div class="card-footer">
+          <span class="f-item">ДАТА ВЫДАЧИ: <span>12.04.2024</span></span>
+          <span class="op-code">КОД ОП: ПЕРЕХОД_СИЗОН_4</span>
+          <span class="f-item">ОРГАН: <span>СБ ОРДЕНА ЦВЕТЕНИЯ</span></span>
+          <span class="f-item">ПОЛ: <span>М</span></span>
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- ─── FOOTER ─── -->
+  <footer>
+    <span class="f-left">© ОРДЕН ЦВЕТЕНИЯ // ЗАЩИЩЁННАЯ СЕТЬ — ВСЕ СОЕДИНЕНИЯ ОТСЛЕЖИВАЮТСЯ</span>
+    <span class="f-right">▌ONLINE▐</span>
+  </footer>
+
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   MATRIX DIGITAL RAIN
+═══════════════════════════════════════════════ */
+(function(){
+  const canvas = document.getElementById('matrixCanvas');
+  const ctx    = canvas.getContext('2d');
+
+  // Binary phrases that will stream down columns
+  const binaryPhrases = [
+    '01001110 01001110 01000100 01000101 01001101 00100000 01010110 01010100 01000101 01010100 01000101 01001110 01001001 01011001 01000001',
+    '01010000 01010010 01001111 01000101 01001011 01010100 00100000 01001111 01010010 01001000 01001001 01000100 01000101 01011001 01000001',
+    '01010011 01001001 01001110 01000100 01001001 01001011 01000001 01010100',
+    '01000001 01001100 01000001 01001110 00100000 01011010 01001110 01000001 01000101 01010100'
+  ];
+
+  // Extract only 0/1 and space chars for a continuous stream
+  const binaryStream = binaryPhrases.join(' ').replace(/[^01 ]/g,'');
+
+  const FONT_SIZE = 13;
+  const COLS_RATIO = FONT_SIZE;
+
+  let cols, drops, columnModes, columnPhraseOffset;
+
+  function resize(){
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+    cols = Math.floor(canvas.width / COLS_RATIO);
+
+    drops              = new Float32Array(cols);
+    columnModes        = new Uint8Array(cols);   // 0=random, 1=binary
+    columnPhraseOffset = new Uint32Array(cols);
+
+    for(let i=0; i<cols; i++){
+      drops[i] = Math.random() * -canvas.height / FONT_SIZE;
+      // ~25% columns start in binary mode
+      columnModes[i]        = Math.random() < 0.25 ? 1 : 0;
+      columnPhraseOffset[i] = Math.floor(Math.random() * binaryStream.length);
+    }
+  }
+
+  const glyphs = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン'.split('');
+
+  function randomGlyph(){ return glyphs[Math.random()*glyphs.length|0]; }
+
+  function draw(){
+    // Fade trail
+    ctx.fillStyle = 'rgba(0,0,0,0.06)';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    const h = canvas.height / FONT_SIZE;
+
+    for(let i=0; i<cols; i++){
+      const y = Math.floor(drops[i]);
+      if(y < 0){ drops[i] += 0.5; continue; }
+
+      const x = i * COLS_RATIO;
+
+      // Leading character (brightest)
+      ctx.fillStyle = '#ccffcc';
+      ctx.shadowColor = '#00ff00';
+      ctx.shadowBlur  = 8;
+
+      let ch;
+      if(columnModes[i] === 1){
+        const idx = (columnPhraseOffset[i] + y) % binaryStream.length;
+        ch = binaryStream[idx];
+      } else {
+        ch = randomGlyph();
+      }
+      ctx.font = `${FONT_SIZE}px monospace`;
+      ctx.fillText(ch, x, y * FONT_SIZE);
+
+      // Trail characters
+      ctx.shadowBlur = 0;
+      const trailLen = Math.floor(8 + Math.random()*6);
+      for(let t=1; t<=trailLen; t++){
+        const ty = y - t;
+        if(ty < 0) continue;
+        const alpha = 1 - t/trailLen;
+        const brightness = Math.floor(30 + alpha * 160);
+        ctx.fillStyle = `rgba(0,${brightness},0,${alpha*0.85})`;
+        if(columnModes[i] === 1){
+          const idx2 = (columnPhraseOffset[i] + ty + 1000) % binaryStream.length;
+          ctx.fillText(binaryStream[idx2], x, ty * FONT_SIZE);
+        } else {
+          ctx.fillText(randomGlyph(), x, ty * FONT_SIZE);
+        }
+      }
+
+      // Advance drop
+      drops[i] += 0.5 + Math.random()*0.4;
+
+      // Reset when off screen
+      if(drops[i] * FONT_SIZE > canvas.height + FONT_SIZE * 20){
+        drops[i] = Math.random() * -30;
+        // Randomly flip mode
+        columnModes[i] = Math.random() < 0.3 ? 1 : 0;
+        columnPhraseOffset[i] = Math.floor(Math.random() * binaryStream.length);
+      }
+    }
+  }
+
+  resize();
+  window.addEventListener('resize', resize);
+  setInterval(draw, 40);
+})();
+
+/* ═══════════════════════════════════════════════
+   TABS
+═══════════════════════════════════════════════ */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', ()=>{
+    const target = btn.dataset.tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + target).classList.add('active');
+  });
+});
+
+/* ═══════════════════════════════════════════════
+   DECRYPTION BAR — loops 0→97→98→99 with random flicker
+═══════════════════════════════════════════════ */
+(function(){
+  const bar      = document.getElementById('barInner');
+  const pctDisp  = document.getElementById('pctDisplay');
+  const pctLabel = document.getElementById('pctLabel');
+
+  let pct   = 0;
+  let phase = 'rising';   // rising | hover | pause
+
+  function fmt(v){ return v.toFixed(0) + '%'; }
+
+  // Ease-out ramp from 0→96, then creep 96→99, then reset
+  function tick(){
+    if(phase === 'rising'){
+      const speed = pct < 60 ? 0.7 : pct < 88 ? 0.3 : 0.05;
+      pct += speed;
+      if(pct >= 99){
+        pct = 99;
+        phase = 'hover';
+        setTimeout(()=>{ phase = 'pause'; setTimeout(reset, 1200); }, 3500);
+      }
+    } else if(phase === 'hover'){
+      // Tiny random flicker ±0.5
+      pct = 99 + (Math.random() - 0.5) * 0.5;
+      pct = Math.min(Math.max(pct, 97.5), 99.9);
+    }
+    const disp = Math.min(99, Math.floor(pct));
+    bar.style.width = pct + '%';
+    pctDisp.textContent  = fmt(disp);
+    pctLabel.textContent = fmt(disp);
+  }
+
+  function reset(){
+    pct   = 0;
+    phase = 'rising';
+  }
+
+  setInterval(tick, 60);
+})();
+
+/* ═══════════════════════════════════════════════
+   CLOCK
+═══════════════════════════════════════════════ */
+(function(){
+  const el = document.getElementById('clockTime');
+  function update(){
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2,'0');
+    const m = String(now.getMinutes()).padStart(2,'0');
+    const s = String(now.getSeconds()).padStart(2,'0');
+    el.textContent = h+':'+m+':'+s;
+  }
+  update();
+  setInterval(update, 1000);
+})();
+</script>
+
+</body>
+</html>
